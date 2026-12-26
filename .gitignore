@@ -9,3 +9,4 @@ test_clean.html
 .idea/
 *.swo
 *.swp
+node_modules/

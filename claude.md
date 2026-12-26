@@ -36,14 +36,14 @@
   "nimi": "Resonance",
   "tyyppi": "kokemus",
   "alusta": "mobile-first web",
-  "stack": ["Vanilla JS", "Canvas API", "Web Audio API", "Tone.js", "Pointer Events", "Vibration API"],
-  "tiedostorakenne": "yksi HTML-tiedosto",
+  "stack": ["Vanilla JS (ES-moduulit)", "Canvas API", "Web Audio API", "Pointer Events", "Vibration API"],
+  "tiedostorakenne": "resonance/ julkaistaan sellaisenaan, ei käännösvaihetta",
   "kohdeyleisö": "yksi käyttäjä kerrallaan, hiljainen tila",
   "istunnon_kesto": "3–10 min",
-  "konsepti": "käyttäjä manipuloi geometriaa — järjestelmä lukee käyttäytymistä, ei intentioita — resonanssi syntyy kontrollista luopumisesta",
+  "konsepti": "käyttäjä etsii sormella levyn oman sävelen — kun hän lakkaa pakottamasta, sävel hakeutuu perille ja hiekka asettuu kuvioksi",
   "ytimessä": "ei peli, ei sovellus — kokemus",
-  "status": "suunnitteluvaihe",
-  "versio": "0.1.0"
+  "status": "julkaistava",
+  "versio": "1.0.0"
 }
 ```
 
@@ -58,220 +58,37 @@
 
 ---
 
-## Projektisuunnitelma — Resonance v0.1.0
+## Toteutus — Resonance v1.0.0
 
-### Vaihe 1: Entry Screen
-**Tavoite:** Yksi HTML-tiedosto, tumma tausta, pulssiva piste, "touch"-teksti, hold-siirtymä.
+Kirjoitettu kokonaan uudestaan 26.12.2026. Vanha versio oli muuttunut rytmipeliksi, jossa oli tehtävälista. Tämä palaa alkuperäiseen ideaan.
 
-```
-Tiedosto: resonance.html
-Komponentit:
-  - Canvas (full viewport)
-  - Pulssiva piste (CSS-animaatio ~6–7s sykli, easing: ease-in-out)
-  - "touch" — pelkkä <span>, ei nappia
-  - AudioContext luodaan vasta ensimmäisellä kosketuksella (browser policy)
-  - Hold-detektio: touchstart → ajastin → transition-animaatio
-```
-
-**Verify:**
-- [ ] Sivu latautuu mobiilissa, tumma tausta #0a0a0f
-- [ ] Piste pulssii 6–7s syklillä
-- [ ] Hold (≥800ms) käynnistää siirtymäanimaation
-- [ ] AudioContext ei aktivoidu ennen kosketusta
-- [ ] Ei console-virheitä
-
----
-
-### Vaihe 2: State Machine + Input-analytiikka
-**Tavoite:** IDLE → CHAOS → PATTERN → STABLE → RESONANCE → TRANSITION tilakone ja 5 mittaria.
-
-```
-Tilat:
-  IDLE        — ei inputia (alkutila, odottaa)
-  CHAOS       — input aktiivinen, ei tunnistettua rytmiä
-  PATTERN     — rytmi tunnistettu (rhythm_score < kynnys)
-  STABLE      — rytmi pysynyt X sekuntia katkeamatta
-  RESONANCE   — kaikki 3 nodea aktiivisena
-  TRANSITION  — unlock → dissolve → seuraava taso
-
-Mittarit (päivittyvät jokaisella input-eventillä):
-  rhythm_score  = std_dev(tap_intervals)        // mitä pienempi, sitä tasaisempi
-  hold_duration = touchEnd - touchStart (ms)    // sormen pitoaika
-  flow_score    = variance(drag_velocity)        // mitä pienempi, sitä sulavampi
-  break_count   = keskeytysten lkm               // jokainen tauko > threshold → +1
-  force_score   = avg(touch_radiusX / touch_radiusY)  // sormen pinta-ala (toimii kaikilla)
-
-Tilasiirtymät:
-  IDLE → CHAOS:           ensimmäinen input
-  CHAOS → IDLE:           inactivity_timeout (10s ilman inputia)
-  CHAOS → PATTERN:        rhythm_score < 0.3 JA tap_count >= 3
-  PATTERN → STABLE:       break_count == 0 3 sekunnin ajan
-  PATTERN → CHAOS:        break_count >= 3 (graduaalinen, ei välitön reset)
-  STABLE → RESONANCE:     N1 + N2 + N3 kaikki aktiivisena
-  STABLE → PATTERN:       break_count++ (jokainen tauko heikentää)
-  RESONANCE → TRANSITION: unlock-trigger
-  TRANSITION → IDLE:      uusi taso ladattu
-
-Node-logiikka:
-  N1 ("lopeta räpeltäminen"): rhythm_score < 0.3 && input_type ei vaihdu 2s
-  N2 ("älä katkaise"):       break_count == 0 5 sekuntia
-  N3 ("älä pakota"):          flow_score < 0.2 && force_score < 0.5 && rhythm_score < 0.3
-```
-
-**Verify:**
-- [ ] Tilakone siirtyy oikein kaikissa skenaarioissa
-- [ ] break_count resetoi PATTERN → CHAOS välittömästi
-- [ ] N3 vaatii kaikki kolme ehtoa (vaikein saavuttaa)
-- [ ] Konsoliin logataan tila ja mittarit (debug-tilassa)
-
----
-
-### Vaihe 3: Level 1 — Triangle + 3 Nodea
-**Tavoite:** Kolmio renderöitynä canvakselle, 3 resonanssinodea kulmissa, input-seuranta.
-
-```
-Geometria:
-  - Kolmio (equilateral), keskitetty canvakselle
-  - 3 nodea kolmion kulmissa, halkaisija ~12px
-  - Node-tilat: inactive (dim) → active (bright) → locked (glow)
-
-Interaktiot:
-  - Tap: rytmisyötteen tunnistus (tap → tap → tap)
-  - Hold: aktivoi drone-äänen
-  - Drag: siirtää koko geometriaa (seuraa sormea)
-  - Swipe down: reset (ainoa palautusmekanismi)
-
-Visuaalinen feedback:
-  - N1 aktiivinen: node 1 kirkastuu (opacity 0.2 → 0.8), pieni glow
-  - N2 aktiivinen: node 2 kirkastuu, valo intensifioituu
-  - N3 aktiivinen: node 3 kirkastuu, kolmion viivat terävöityvät
-  - UNLOCK: kaikki 3 nodea välkkyvät + haptinen vaste
-```
-
-**Verify:**
-- [ ] Kolmio piirtyy oikein ja seuraa dragia
-- [ ] Nodet reagoivat tilamuutoksiin visuaalisesti
-- [ ] Tap-rytmi tunnistuu (3+ tappia)
-- [ ] Hold aktivoi äänen
-- [ ] Swipe down resetoi tilan
-
----
-
-### Vaihe 4: Äänikerrokset (raw Web Audio API)
-**Tavoite:** 3-layer äänisysteemi, joka seuraa tilakonetta. Ei Tone.js-riippuvuutta.
-
-```
-Layer 1 — base (sub-bass drone):
-  - OscillatorNode, tyyppi "sine", taajuus ~55Hz (A1)
-  - Käynnistyy holdilla, aina päällä kun input on aktiivinen
-  - Gain: 0.06 (-24dB, taustalla, ei dominoi)
-
-Layer 2 — harmonic:
-  - OscillatorNode, tyyppi "triangle", taajuus ~110Hz (A2)
-  - CHAOS: detune +15 (dissonanssi)
-  - PATTERN: detune lähestyy 0 (rampToValueAtTime)
-  - STABLE: detune = 0
-  - RESONANCE: detune = 0, gain +3dB
-
-Layer 3 — resonance_tone:
-  - OscillatorNode, tyyppi "sine", taajuus ~440Hz (A4)
-  - Vain RESONANCE-tilassa (muuten gain = 0)
-  - Kirkas, overtonal — "palkinto"
-
-Äänen tila:
-  TAILE (mute) → CHAOS (dissonant) → STABLE (converging) → RESONANCE (harmony)
-
-Huomiot:
-  - AudioContext luodaan vasta touchilla (browser policy)
-  - visibilitychange → audioCtx.resume() (puhelun katkaisu mobiilissa)
-  - iOS: ei Tone.js CDN:ää → täysin offline-toimiva
-```
-
-**Verify:**
-- [ ] Base-drone käynnistyy holdilla
-- [ ] Harmonic seuraa tilaa (dissonanssi → harmonia)
-- [ ] Resonance tone vain RESONANCE-tilassa
-- [ ] Ei ääniä ennen käyttäjän kosketusta (browser policy)
-
----
-
-### Vaihe 5: Unlock + Transition
-**Tavoite:** Resonanssin saavutus → haptinen palaute → geometrian dissolve → uusi taso.
-
-```
-Unlock-sekvenssi:
-  1. Kaikki 3 nodea aktiivisena (N1 + N2 + N3)
-  2. 500ms viive (jännite)
-  3. Haptinen: navigator.vibrate([50, 30, 50])
-  4. Dissolve-animaatio (geometria liukenee partikkeleiksi)
-  5. Uusi geometria muodostuu liuenneista partikkeleista
-  6. Tila palautuu IDLE:en uudella tasolla
-
-Dissolve-tekniikka:
-  - Canvas pixel manipulointi: geometrian pikselit → satunnaisesti siirtyvät
-  - Kesto ~1.5s
-  - Ei loading-ruutua — suora morph
-
-Level 2 pohja (4 tason progressio):
-  L1: Triangle (3 nodea)     — opettele perusrytmi
-  L2: Hexagon (6 nodea)      — enemmän nodeja, vaikeampi ylläpitää
-  L3: Moving Star (12 nodea) — geometria pyörii hitaasti
-  L4: Void (1 node)          — zeniitti: yksi piste, paluu alkuun, täysi ympyrä
-```
-
-**Verify:**
-- [ ] Unlock triggeröityy kun N1+N2+N3 aktiivisena
-- [ ] Haptinen palaute toimii mobiilissa
-- [ ] iOS fallback: lyhyt 30Hz äänipulssi (navigator.vibrate ei toimi iOS:ssä)
-- [ ] Dissolve-animaatio on sulava (ei frame drop)
-- [ ] Uusi taso latautuu ilman katkosta
-
----
-
-### Parannukset ideointikierrokselta (2026-06-05)
-
-- **force_score:** touch.force → touch.radiusX/radiusY (toimii Androidilla + uusilla iPhoneilla)
-- **break_count:** välitön reset → graduaalinen (break_count >= 3 → PATTERN→CHAOS)
-- **CHAOS → IDLE:** inactivity_timeout 10s (ei jäädä jumiin)
-- **Tasoprogressio:** 2 → 4 tasoa (L4: Void, temaattinen paluu alkuun)
-- **Äänet:** Tone.js CDN → raw Web Audio API (offline-tuki, pienempi koko)
-- **iOS haptic:** navigator.vibrate fallback → 30Hz äänipulssi
-- **AudioContext:** visibilitychange → resume (puhelun katkaisu)
-
----
-
-### Tiedostorakenne (lopullinen)
-
-```
-resonance/
-├── index.html          # Kaikki yhdessä tiedostossa
-│   ├── <style>         # CSS-inline
-│   ├── <canvas>        # Renderöinti
-│   ├── Web Audio API   # Äänet (ei ulkoisia riippuvuuksia)
-│   └── <script>        # Kaikki logiikka
-└── claude.md           # Tämä dokumentti (ei osa sovellusta)
-```
-
-### Aikatauluarvio
-
-| Vaihe | Arvioitu työmäärä | Riippuvuudet |
+| Levy | Sävelet (Hz) | Mitä se opettaa |
 |---|---|---|
-| 1. Entry Screen | ~2h | — |
-| 2. State Machine | ~4h | Vaihe 1 |
-| 3. Triangle + Nodet | ~3h | Vaihe 2 |
-| 4. Äänikerrokset | ~3h | Vaihe 3 |
-| 5. Unlock + Transition | ~3h | Vaihe 4 |
-| **Yhteensä** | **~15h** | |
+| Kolmio | 432, 528, 963 | Liu’uta hitaasti, pysähdy kun kuulet huojunnan |
+| Kuusikulmio | 396, 639, 852 | Sama tarkemmin |
+| Tähti (kiertyy) | 417, 528, 741 | Anna levyn liikkua, pidä itse paikkasi |
+| Ympyrä | 432 | Ei mitään etsittävää, pelkkä lepo riittää |
 
-### UX-muistilista rakentaessa
+**Kolme sääntöä** (`resonance/js/model.js`)
+1. Levy tarttuu säveleen, kun sormi on alle 90 sentin päässä siitä.
+2. Sävel hakeutuu perille vain, kun sormi on paikallaan. Liikkuva sormi ei saa kuviota.
+3. Irrottaminen ei nollaa mitään, se vain hiipuu.
 
-- [ ] Ei tekstiä paitsi "touch" entry screenillä
-- [ ] Ei checkmark, ei pisteitä, ei progress bar
-- [ ] Ei virheilmoituksia
-- [ ] Ei reset-nappia (vain swipe down)
-- [ ] Ei loading-ruutua
-- [ ] Kaikki palaute visuaalista ja auditiivista
-- [ ] Käyttäjä ei saa tietää sääntöjä — vain tuntea ne
+**Tiedostot**
+- `model.js`: säännöt, ei selainta. Testit `test/model.test.mjs`
+- `plates.js`: levyjen reunat ja värähtelykuviot. Testit `test/plates.test.mjs`
+- `sand.js`: jyvät vierivät kohti kohtia, joissa levy ei liiku
+- `sound.js`: soittajan ja levyn sävel soivat yhtä aikaa, joten huojunta on oikea
+- `main.js`: kosketus, näppäimistö, piirto ja kielet
+
+### UX-muistilista
+
+- [x] Enintään yksi sana kerrallaan, ja vain kun siitä on apua
+- [x] Ei pisteitä, ei tehtävälistaa, ei virheilmoituksia, ei latausruutua
+- [x] Sävelen osumisen kuulee (huojunta), näkee (kieli ja hiekka) ja tuntee (värinä)
+- [x] Toimii ilman ääntä, näppäimistöllä ja vähennetyllä liikkeellä
+- [x] Ääni alkaa vasta kosketuksesta ja vaikenee, kun sivu jää taustalle
+- [x] Ei terveysväitteitä Solfeggio-taajuuksista
 
 ---
 
