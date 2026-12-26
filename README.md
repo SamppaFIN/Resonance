@@ -2,7 +2,7 @@
 
 Levy, hiekkaa ja yksi sormi. Etsit levyn oman sävelen, ja kun lakkaat pakottamasta sitä, hiekka asettuu kuvioksi.
 
-**Kokeile:** https://samppafin.github.io/resonance/
+**Kokeile:** https://samppafin.github.io/Resonance/
 
 ## Näin levy soi
 
